@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.jakub.ambulancemanagement.ambulances.dto.AmbulanceResponse;
 import pl.jakub.ambulancemanagement.recovery.dto.FinishRouteAfterOutageRequest;
+import pl.jakub.ambulancemanagement.recovery.dto.RecoverActiveShiftRequest;
 import pl.jakub.ambulancemanagement.recovery.dto.RecoveryRouteSummaryResponse;
 import pl.jakub.ambulancemanagement.recovery.dto.RestoreAmbulanceStateRequest;
 import pl.jakub.ambulancemanagement.recovery.service.RecoveryAccessService;
@@ -55,6 +56,23 @@ public class RecoveryController {
             @PathVariable Long routeId,
             @Valid @RequestBody FinishRouteAfterOutageRequest request){
         routeService.finishRouteAfterOutage(routeId, request);
+    }
+
+    @PostMapping("/shifts/{shiftId}/finish")
+    @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void finishShiftAfterOutage(
+            @PathVariable Long shiftId){
+        recoveryService.finishShiftAfterOutage(shiftId);
+    }
+
+    @PostMapping("/shifts/open")
+    @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void openShiftAfterOutage(
+            @Valid @RequestBody RecoverActiveShiftRequest request
+            ) {
+        recoveryService.recoverActiveShift(request);
     }
 
     @PatchMapping("/ambulances/{id}/state")

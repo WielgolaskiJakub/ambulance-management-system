@@ -16,6 +16,8 @@ import pl.jakub.ambulancemanagement.recovery.dto.RecoveryRouteSummaryResponse;
 import pl.jakub.ambulancemanagement.recovery.dto.RestoreAmbulanceStateRequest;
 import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import pl.jakub.ambulancemanagement.routes.repository.RouteRepository;
+import pl.jakub.ambulancemanagement.shifts.model.Shift;
+import pl.jakub.ambulancemanagement.shifts.service.ShiftService;
 
 
 import java.time.LocalDateTime;
@@ -30,6 +32,7 @@ public class RecoveryService {
     private final AmbulanceService ambulanceService;
     private final AuditService auditService;
     private final RouteRepository routeRepository;
+    private final ShiftService shiftService;
 
     @Transactional(readOnly = true)
     public List<AmbulanceResponse> getAmbulancesForRecovery(){
@@ -72,8 +75,45 @@ public class RecoveryService {
     }
 
     @Transactional
-    public void recoverActiveShift(RecoverActiveShiftRequest request) {
+    public void finishShiftAfterOutage(Long shiftId) {
 
+        Shift shift = shiftService.finishShiftAfterOutage(shiftId);
+
+        Map<String, Object> details = new HashMap<>();
+        details.put("registrationPlates", shift.getAmbulance().getRegistrationPlates());
+        details.put("driverId", shift.getDriver().getId());
+        details.put("driverFullName", shift.getDriver().getFirstName() + " " + shift.getDriver().getLastName());
+        details.put("startTime", shift.getStartTime().toString());
+        details.put("endTime", shift.getEndTime().toString());
+
+        auditService.record(
+                AuditAction.SHIFT_FINISHED_AFTER_OUTAGE,
+                AuditEntityType.SHIFT,
+                shift.getId(),
+                details,
+                null
+        );
+    }
+
+    @Transactional
+    public void recoverActiveShift(RecoverActiveShiftRequest request){
+        Shift shift = shiftService.openShiftAfterOutage(request);
+
+        Map<String, Object> details = new HashMap<>();
+        details.put("registrationPlates", shift.getAmbulance().getRegistrationPlates());
+        details.put("driverId", shift.getDriver().getId());
+        details.put("driverFullName", shift.getDriver().getFirstName() + " " + shift.getDriver().getLastName());
+        details.put("shiftType", shift.getShiftType().name());
+        details.put("startTime", shift.getStartTime().toString());
+        details.put("endTime", shift.getEndTime().toString());
+
+        auditService.record(
+                AuditAction.SHIFT_RECOVERED,
+                AuditEntityType.SHIFT,
+                shift.getId(),
+                details,
+                null
+        );
     }
 
     @Transactional

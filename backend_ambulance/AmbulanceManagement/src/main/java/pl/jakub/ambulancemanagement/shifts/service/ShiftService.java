@@ -1,5 +1,6 @@
 package pl.jakub.ambulancemanagement.shifts.service;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,7 @@ import pl.jakub.ambulancemanagement.ambulances.repository.AmbulanceRepository;
 import pl.jakub.ambulancemanagement.auth.security.CurrentUserService;
 import pl.jakub.ambulancemanagement.exception.ApiException;
 import pl.jakub.ambulancemanagement.exception.ErrorCode;
+import pl.jakub.ambulancemanagement.recovery.dto.RecoverActiveShiftRequest;
 import pl.jakub.ambulancemanagement.route_members.model.RouteMemberRole;
 import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import pl.jakub.ambulancemanagement.routes.repository.RouteRepository;
@@ -97,49 +99,51 @@ public class ShiftService {
 
         User driver = currentUserService.getCurrentUser();
 
-        if (driver.getUserRole() != UserRole.DRIVER) {
-            throw new ApiException(ErrorCode.INVALID_DRIVER_ROLE);
-        }
-        if (!Boolean.TRUE.equals(driver.getActive())) {
-            throw new ApiException(ErrorCode.USER_NOT_ACTIVE);
-        }
-        Ambulance ambulance = ambulanceRepository.findById(request.getAmbulanceId())
-                .orElseThrow(() -> new ApiException(ErrorCode.AMBULANCE_NOT_FOUND));
+        return createActiveShift(
+                driver,
+                driver,
+                request.getAmbulanceId(),
+                request.getShiftType(),
+                startTime,
+                endTime,
+                request.getDefaultMember()
+        );
+    }
 
-        if (!Boolean.TRUE.equals(ambulance.getActive())) {
-            throw new ApiException(ErrorCode.AMBULANCE_NOT_ACTIVE);
-        }
+    @Transactional
+    public Shift openShiftAfterOutage(RecoverActiveShiftRequest request) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startTime = request.startTime();
+        LocalDateTime endTime = request.endTime();
+        ShiftType shiftType = request.shiftType();
 
-        if (ambulance.getStatus() != AmbulanceStatus.AVAILABLE) {
-            throw new ApiException(ErrorCode.AMBULANCE_NOT_AVAILABLE);
-        }
-
-
-        if (shiftRepository.existsByDriver_IdAndStatus(driver.getId(), ShiftStatus.ACTIVE)) {
-            throw new ApiException(ErrorCode.DRIVER_ALREADY_HAS_ACTIVE_SHIFT);
-        }
-
-        if (shiftRepository.existsByAmbulance_IdAndStatus(ambulance.getId(), ShiftStatus.ACTIVE)) {
-            throw new ApiException(ErrorCode.AMBULANCE_ALREADY_IN_ACTIVE_SHIFT);
+        if (startTime.isAfter(now) || !endTime.isAfter(now)) {
+            throw new ApiException(ErrorCode.INVALID_SHIFT_TIME);
         }
 
-        Shift shift = new Shift();
-        shift.setDriver(driver);
-        shift.setAmbulance(ambulance);
-        shift.setShiftType(request.getShiftType());
-        shift.setCreatedBy(driver);
-        shift.setStartTime(startTime);
-        shift.setEndTime(endTime);
-        shift.setStatus(ShiftStatus.ACTIVE);
+        if (shiftType != ShiftType.OTHER) {
+            LocalDate shiftDate = startTime.toLocalDate();
 
-        ambulance.setStatus(AmbulanceStatus.IN_USE);
-        ambulanceRepository.save(ambulance);
 
-       Shift savedShift = shiftRepository.save(shift);
+            if (!startTime.equals(calculateStartTime(shiftDate, shiftType))
+                    || !endTime.equals(calculateEndTime(shiftDate, shiftType))) {
+                throw new ApiException(ErrorCode.INVALID_SHIFT_TIME);
+            }
+        }
 
-       createDefaultMemberIfPresent(savedShift, request.getDefaultMember());
+        User driver = userRepository.findById(request.driverId())
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        User createdBy = currentUserService.getCurrentUser();
 
-       return savedShift;
+        return createActiveShift(
+                driver,
+                createdBy,
+                request.ambulanceId(),
+                shiftType,
+                startTime,
+                endTime,
+                request.defaultMember()
+        );
     }
 
     @Transactional
@@ -235,6 +239,30 @@ public class ShiftService {
     }
 
     @Transactional
+    public Shift finishShiftAfterOutage(Long shiftId){
+        Shift shift = getShiftById(shiftId);
+
+        validateShiftCanBeFinished(shift);
+
+        Ambulance ambulance = shift.getAmbulance();
+
+        boolean hasOtherActiveShift = shiftRepository.existsByAmbulance_IdAndStatusAndIdNot(
+                ambulance.getId(),
+                ShiftStatus.ACTIVE,
+                shiftId
+        );
+
+        shift.setStatus(ShiftStatus.FINISHED);
+
+        if(ambulance.getStatus() == AmbulanceStatus.IN_USE && !hasOtherActiveShift){
+            ambulance.setStatus(AmbulanceStatus.AVAILABLE);
+        }
+
+        return shiftRepository.save(shift);
+    }
+
+
+    @Transactional
     public Shift cancelShiftById(long id) {
         Shift shift = getMyShiftById(id);
 
@@ -248,6 +276,59 @@ public class ShiftService {
         shift.setStatus(ShiftStatus.CANCELLED);
         shift.getAmbulance().setStatus(AmbulanceStatus.AVAILABLE);
         return shiftRepository.save(shift);
+    }
+
+    private Shift createActiveShift(User driver,
+                                    User createdBy,
+                                    Long ambulanceId,
+                                    ShiftType shiftType,
+                                    LocalDateTime startTime,
+                                    LocalDateTime endTime,
+                                    ShiftDefaultMemberCreateRequest defaultMember
+    ) {
+        if (driver.getUserRole() != UserRole.DRIVER) {
+            throw new ApiException(ErrorCode.INVALID_DRIVER_ROLE);
+        }
+        if (!Boolean.TRUE.equals(driver.getActive())) {
+            throw new ApiException(ErrorCode.USER_NOT_ACTIVE);
+        }
+        Ambulance ambulance = ambulanceRepository.findById(ambulanceId)
+                .orElseThrow(() -> new ApiException(ErrorCode.AMBULANCE_NOT_FOUND));
+
+        if (!Boolean.TRUE.equals(ambulance.getActive())) {
+            throw new ApiException(ErrorCode.AMBULANCE_NOT_ACTIVE);
+        }
+
+        if (ambulance.getStatus() != AmbulanceStatus.AVAILABLE) {
+            throw new ApiException(ErrorCode.AMBULANCE_NOT_AVAILABLE);
+        }
+
+
+        if (shiftRepository.existsByDriver_IdAndStatus(driver.getId(), ShiftStatus.ACTIVE)) {
+            throw new ApiException(ErrorCode.DRIVER_ALREADY_HAS_ACTIVE_SHIFT);
+        }
+
+        if (shiftRepository.existsByAmbulance_IdAndStatus(ambulance.getId(), ShiftStatus.ACTIVE)) {
+            throw new ApiException(ErrorCode.AMBULANCE_ALREADY_IN_ACTIVE_SHIFT);
+        }
+
+        Shift shift = new Shift();
+        shift.setDriver(driver);
+        shift.setAmbulance(ambulance);
+        shift.setShiftType(shiftType);
+        shift.setCreatedBy(createdBy);
+        shift.setStartTime(startTime);
+        shift.setEndTime(endTime);
+        shift.setStatus(ShiftStatus.ACTIVE);
+
+        ambulance.setStatus(AmbulanceStatus.IN_USE);
+        ambulanceRepository.save(ambulance);
+
+        Shift savedShift = shiftRepository.save(shift);
+
+        createDefaultMemberIfPresent(savedShift, defaultMember);
+
+        return savedShift;
     }
 
     private void validateShiftCanBeFinished(Shift shift){

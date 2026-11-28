@@ -28,11 +28,7 @@ public record RecoverActiveShiftRequest(
         LocalDateTime endTime,
 
         @Valid
-        ShiftDefaultMemberCreateRequest defaultMember,
-
-        @NotNull
-        @Valid
-        RestoreAmbulanceStateRequest ambulanceState
+        ShiftDefaultMemberCreateRequest defaultMember
 ) {
 
 }
