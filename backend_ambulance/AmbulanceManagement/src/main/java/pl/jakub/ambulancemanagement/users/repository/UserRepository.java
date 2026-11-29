@@ -56,4 +56,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     );
 
     List<User> findByUserRoleNot(UserRole useRole);
+
+    List<User> findByActiveTrueAndUserRoleOrderByLastNameAscFirstNameAsc(UserRole userRole);
 }

@@ -3,17 +3,16 @@ package pl.jakub.ambulancemanagement.recovery.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.jakub.ambulancemanagement.ambulances.dto.AmbulanceResponse;
-import pl.jakub.ambulancemanagement.recovery.dto.FinishRouteAfterOutageRequest;
-import pl.jakub.ambulancemanagement.recovery.dto.RecoverActiveShiftRequest;
-import pl.jakub.ambulancemanagement.recovery.dto.RecoveryRouteSummaryResponse;
-import pl.jakub.ambulancemanagement.recovery.dto.RestoreAmbulanceStateRequest;
+import pl.jakub.ambulancemanagement.recovery.dto.*;
 import pl.jakub.ambulancemanagement.recovery.service.RecoveryAccessService;
 import pl.jakub.ambulancemanagement.recovery.service.RecoveryService;
 import pl.jakub.ambulancemanagement.routes.dto.RouteResponse;
 import pl.jakub.ambulancemanagement.routes.service.RouteService;
+import pl.jakub.ambulancemanagement.users.dto.CrewMemberOptionResponse;
 
 import java.util.List;
 
@@ -47,6 +46,22 @@ public class RecoveryController {
     @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
     public RouteResponse getRouteForRecovery(@PathVariable Long routeId) {
         return RouteResponse.fromEntity(routeService.getRouteById(routeId));
+    }
+
+    @GetMapping("/ambulances/{ambulanceId}/active-shift")
+    @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
+    public ResponseEntity<RecoveryShiftSummaryResponse> getActiveShiftForAmbulance(
+            @PathVariable Long ambulanceId
+    ){
+    return recoveryService.getActiveShiftForAmbulance(ambulanceId)
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/drivers")
+    @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
+    public List<CrewMemberOptionResponse> getDriverForRecovery(){
+        return recoveryService.getDriversForRecovery();
     }
 
     @PostMapping("/routes/{routeId}/finish")

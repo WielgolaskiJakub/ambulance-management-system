@@ -13,17 +13,24 @@ import pl.jakub.ambulancemanagement.exception.ApiException;
 import pl.jakub.ambulancemanagement.exception.ErrorCode;
 import pl.jakub.ambulancemanagement.recovery.dto.RecoverActiveShiftRequest;
 import pl.jakub.ambulancemanagement.recovery.dto.RecoveryRouteSummaryResponse;
+import pl.jakub.ambulancemanagement.recovery.dto.RecoveryShiftSummaryResponse;
 import pl.jakub.ambulancemanagement.recovery.dto.RestoreAmbulanceStateRequest;
 import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import pl.jakub.ambulancemanagement.routes.repository.RouteRepository;
 import pl.jakub.ambulancemanagement.shifts.model.Shift;
+import pl.jakub.ambulancemanagement.shifts.model.ShiftStatus;
+import pl.jakub.ambulancemanagement.shifts.repository.ShiftRepository;
 import pl.jakub.ambulancemanagement.shifts.service.ShiftService;
+import pl.jakub.ambulancemanagement.users.dto.CrewMemberOptionResponse;
+import pl.jakub.ambulancemanagement.users.model.UserRole;
+import pl.jakub.ambulancemanagement.users.repository.UserRepository;
 
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -33,12 +40,30 @@ public class RecoveryService {
     private final AuditService auditService;
     private final RouteRepository routeRepository;
     private final ShiftService shiftService;
+    private final ShiftRepository shiftRepository;
+    private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public List<AmbulanceResponse> getAmbulancesForRecovery(){
         return ambulanceService.getAllAmbulances()
                 .stream()
                 .map(AmbulanceResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<RecoveryShiftSummaryResponse> getActiveShiftForAmbulance(Long ambulanceId){
+        ambulanceService.getAmbulanceById(ambulanceId);
+
+        return shiftRepository.findByAmbulance_IdAndStatus(ambulanceId, ShiftStatus.ACTIVE)
+                .map(RecoveryShiftSummaryResponse::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CrewMemberOptionResponse> getDriversForRecovery(){
+        return userRepository.findByActiveTrueAndUserRoleOrderByLastNameAscFirstNameAsc(UserRole.DRIVER)
+                .stream()
+                .map(CrewMemberOptionResponse::fromEntity)
                 .toList();
     }
 

@@ -26,4 +26,6 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             ShiftStatus status,
             Long excludedShiftId
     );
+
+    Optional<Shift> findByAmbulance_IdAndStatus(Long ambulanceId, ShiftStatus status);
 }

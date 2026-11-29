@@ -3,6 +3,7 @@ import { getAmbulancesForRecovery } from "../../api/recoveryApi";
 import type { AmbulanceResponse } from "../../types/ambulance";
 import { RestoreAmbulanceStateForm } from "./RestoreAmbulanceStateForm";
 import "./RestoreAmbulanceState.css";
+import { RecoveryActiveShiftInfo } from "./RecoveryActiveShiftInfo";
 
 export function RestoreAmbulanceStateSection() {
 
@@ -67,10 +68,10 @@ export function RestoreAmbulanceStateSection() {
             )}
 
             {selectedAmbulance && (
-                <RestoreAmbulanceStateForm
-                    key={selectedAmbulance.id}
-                    ambulance={selectedAmbulance}
-                />
+             <div key={selectedAmbulance.id}>
+                <RecoveryActiveShiftInfo ambulanceId={selectedAmbulance.id} />
+                <RestoreAmbulanceStateForm ambulance={selectedAmbulance} />
+             </div>
             )}
         </section>
     );

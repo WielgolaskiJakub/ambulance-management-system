@@ -27,3 +27,14 @@ export type ShiftResponse = {
   status: ShiftStatus;
   createdAt: string;
 };
+
+export type RecoveryShiftSummaryResponse = {
+  shiftId: number;
+  driverFullName: string;
+  startTime: string;
+  endTime: string;
+};
+
+export type RecoverActiveShiftRequest = ShiftCreateRequest & {
+  driverId: number;
+};
