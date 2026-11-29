@@ -101,12 +101,11 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
             </p>
 
 
-            <fieldset disabled={isFinishing}>
+            <fieldset className="recovery-shift-fields" disabled={isFinishing}>
                 <legend>Czy ta załoga nadal pełni dyżur?</legend>
 
-                <label>
+                <label className="recovery-crew-choice">
                     <input
-                    className="recovery-crew-choice"
                     type="radio"
                     name={`crew-continues-${shift.shiftId}`}
                     checked={crewContinue === true}
@@ -115,9 +114,8 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
                     Tak, załoga nadal pracuje.
                 </label>
 
-                <label>
+                <label className="recovery-crew-choice">
                     <input
-                    className="recovery-crew-choice"
                     type="radio"
                     name={`crew-continues-${shift.shiftId}`}
                     checked={crewContinue === false}
@@ -128,7 +126,7 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
 
                 {crewContinue === false && (
                     <>
-                    <button type="button"
+                    <button className="recovery-shift-finish" type="button"
                     onClick={handleFinishShift}>
                         {isFinishing ? "Zamykanie..." : "Zakończ dyżur."}
                     </button>

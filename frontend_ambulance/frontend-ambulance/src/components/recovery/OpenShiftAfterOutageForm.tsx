@@ -114,7 +114,7 @@ export function OpenShiftAfterOutageForm({ ambulanceId, onOpened }: Props) {
 
     return (
 
-        <fieldset disabled={isOpening}>
+        <fieldset className="recovery-shift-fields" disabled={isOpening}>
             <legend>Otwórz dyżur po awarii</legend>
             <label>
                 Kierowca pełniący dyżur
