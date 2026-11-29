@@ -68,10 +68,9 @@ export function RestoreAmbulanceStateSection() {
             )}
 
             {selectedAmbulance && (
-             <div key={selectedAmbulance.id}>
-                <RecoveryActiveShiftInfo ambulanceId={selectedAmbulance.id} />
-                <RestoreAmbulanceStateForm ambulance={selectedAmbulance} />
-             </div>
+                <RecoveryActiveShiftInfo key={selectedAmbulance.id} ambulanceId={selectedAmbulance.id}>
+                    <RestoreAmbulanceStateForm ambulance={selectedAmbulance} />
+                </RecoveryActiveShiftInfo>
             )}
         </section>
     );

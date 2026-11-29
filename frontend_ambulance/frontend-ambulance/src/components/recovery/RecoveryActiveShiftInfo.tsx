@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
      getActiveShiftForAmbulance,
      finishShiftAfterOutage
@@ -9,6 +9,7 @@ import "./RecoveryActiveShiftInfo.css";
 
 type Props = {
     ambulanceId: number;
+    children: ReactNode;
 }
 
 const dateTimeFormat = new Intl.DateTimeFormat("pl-PL", {
@@ -17,7 +18,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("pl-PL", {
 });
 
 
-export function RecoveryActiveShiftInfo({ambulanceId}: Props){
+export function RecoveryActiveShiftInfo({ambulanceId, children}: Props){
     const [shift, setShift] = useState<RecoveryShiftSummaryResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
@@ -91,15 +92,15 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
     }
 
     return(
-        <section>
-            <h3>Aktywny dyżur</h3>
-            <p>Kierowca: <strong>{shift.driverFullName}</strong></p>
-            <p>
-                {dateTimeFormat.format(new Date(shift.startTime))}
-                {" - "}
-                {dateTimeFormat.format(new Date(shift.endTime))}
-            </p>
-
+        <section className="active-shift">
+            <div className="active-shift__card">
+                <h3>Aktywny dyżur</h3>
+                <dl>
+                    <div><dt>Kierowca</dt><dd>{shift.driverFullName}</dd></div>
+                    <div><dt>Początek</dt><dd><time dateTime={shift.startTime}>{dateTimeFormat.format(new Date(shift.startTime))}</time></dd></div>
+                    <div><dt>Koniec</dt><dd><time dateTime={shift.endTime}>{dateTimeFormat.format(new Date(shift.endTime))}</time></dd></div>
+                </dl>
+            </div>
 
             <fieldset className="recovery-shift-fields" disabled={isFinishing}>
                 <legend>Czy ta załoga nadal pełni dyżur?</legend>
@@ -121,7 +122,7 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
                     checked={crewContinue === false}
                     onChange={() => setCrewContinue(false)}
                     />
-                    Nie, załoga zakończyła dyzur.
+                    Nie, załoga zakończyła dyżur.
                 </label>
 
                 {crewContinue === false && (
@@ -134,6 +135,7 @@ export function RecoveryActiveShiftInfo({ambulanceId}: Props){
                     </>
                 )}
             </fieldset>
+            {crewContinue === true && children}
         </section>
     );
 }
