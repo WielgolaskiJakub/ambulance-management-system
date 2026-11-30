@@ -8,6 +8,7 @@ import pl.jakub.ambulancemanagement.route_orders.model.RouteOrderStatus;
 import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import pl.jakub.ambulancemanagement.transport_orders.model.TransportOrder;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,4 +45,19 @@ public interface RouteOrderRepository extends JpaRepository<RouteOrder, Long> {
             Long routeId,
             Long transportOrderId
     );
+
+    interface OrderRouteStart {
+        Long getOrderId();
+        LocalDateTime getStartedAt();
+    }
+
+    @Query("""
+        select ro.transportOrder.id as orderId,
+               min(ro.route.startedAt) as startedAt
+        from RouteOrder ro
+        where ro.transportOrder.id in :orderIds
+          and ro.route.startedAt is not null
+        group by ro.transportOrder.id
+        """)
+    List<OrderRouteStart> findFirstRouteStarts(@Param("orderIds") List<Long> orderIds);
 }

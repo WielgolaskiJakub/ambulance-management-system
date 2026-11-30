@@ -2,9 +2,11 @@ import type { RouteMemberResponse } from "./routeMember";
 
 export type TransportOrderResponse = {
   id: number;
+  historicalRouteDate: string | null;
   plannedDate: string | null;
   plannedDepartureTime: string | null;
   orderNumber: string | null;
+  paperOrderNumber: string | null;
   orderType: string;
   source: string;
   createdById: number;
@@ -108,6 +110,7 @@ export type TransportOrderRouteSummaryResponse = {
 export type TransportOrderDetailsResponse = {
   id: number;
   orderNumber: string | null;
+  paperOrderNumber: string | null;
   plannedDate: string | null;
   plannedDepartureTime: string | null;
   orderType: string;

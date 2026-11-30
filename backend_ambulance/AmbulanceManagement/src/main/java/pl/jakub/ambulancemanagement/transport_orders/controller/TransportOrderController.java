@@ -36,11 +36,9 @@ public class TransportOrderController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public List<TransportOrderResponse> getTransportOrdersByStatus(
             @RequestParam(name = "status", required = false) List<TransportStatus> statuses) {
-        return transportOrderService.getOrderByStatuses(statuses)
-                .stream()
-                .map(TransportOrderResponse::fromEntity)
-                .toList();
+        return transportOrderService.getQueueResponses(statuses);
     }
+
     @GetMapping("/{id}/crew-preview")
     @PreAuthorize("hasAnyRole('DRIVER', 'SANITARY')")
     public TransportOrderCrewPreviewResponse getTransportOrderCrewPreviewById(@PathVariable Long id) {

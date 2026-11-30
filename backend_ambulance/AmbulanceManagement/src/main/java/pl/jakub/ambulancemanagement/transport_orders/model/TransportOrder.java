@@ -37,6 +37,9 @@ public class TransportOrder {
     )
     private String orderNumber;
 
+    @Column(name = "paper_order_number", length = 100)
+    private String paperOrderNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TransportOrderType orderType;

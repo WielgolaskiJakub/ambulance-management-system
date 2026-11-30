@@ -155,13 +155,16 @@ function getSortTime(order: TransportOrderResponse): string {
   return getExactPlannedDepartureTime(order) ?? "99:99";
 }
 
+function getScheduleDate(order: TransportOrderResponse): string | null {
+  return order.plannedDate ?? order.historicalRouteDate ?? null;
+}
+
 function compareTransportOrdersByPlan(
   firstOrder: TransportOrderResponse,
   secondOrder: TransportOrderResponse
 ): number {
-  const firstDate = firstOrder.plannedDate ?? "9999-12-31";
-  const secondDate = secondOrder.plannedDate ?? "9999-12-31";
-
+const firstDate = getScheduleDate(firstOrder) ?? "9999-12-31";
+const secondDate = getScheduleDate(secondOrder) ?? "9999-12-31";
   if (firstDate !== secondDate) {
     return firstDate.localeCompare(secondDate);
   }
@@ -192,19 +195,20 @@ function groupOrdersByPlannedDate(
   const sortedOrders = [...orders].sort(compareTransportOrdersByPlan);
   const groups = new Map<string, TransportOrdersByDate>();
 
-  sortedOrders.forEach((order) => {
-    const groupKey = order.plannedDate ?? NO_PLANNED_DATE_GROUP_KEY;
+  for (const order of sortedOrders) {
+    const scheduleDate = getScheduleDate(order);
+    const groupKey = scheduleDate ?? NO_PLANNED_DATE_GROUP_KEY;
+    const group = groups.get(groupKey);
 
-    if (!groups.has(groupKey)) {
+    if (group) {
+      group.orders.push(order);
+    } else {
       groups.set(groupKey, {
-        plannedDate:
-          groupKey === NO_PLANNED_DATE_GROUP_KEY ? null : order.plannedDate,
-        orders: [],
+        plannedDate: scheduleDate,
+        orders: [order],
       });
     }
-
-    groups.get(groupKey)?.orders.push(order);
-  });
+  }
 
   return [...groups.values()];
 }
@@ -380,17 +384,20 @@ export function ManagerTransportOrdersSchedule() {
   const todayIsoDate = getTodayIsoDate();
 
 
-  const visibleOrders = selectedPlannedDate === null
+const visibleOrders =
+  selectedPlannedDate === null
     ? orders
     : viewMode === "ACTIVE" && selectedPlannedDate === todayIsoDate
       ? orders.filter(
-        (order) =>
-          order.plannedDate === todayIsoDate
-          || isOverdueTransportOrder(order, todayIsoDate)
-      )
-      : orders.filter((order) => order.plannedDate === selectedPlannedDate);
+          (order) =>
+            getScheduleDate(order) === todayIsoDate ||
+            isOverdueTransportOrder(order, todayIsoDate)
+        )
+      : orders.filter(
+          (order) => getScheduleDate(order) === selectedPlannedDate
+        );
 
-  const ordersByDate = groupOrdersByPlannedDate(visibleOrders);
+const ordersByDate = groupOrdersByPlannedDate(visibleOrders);
 
   async function handleCancelTransportOrder() {
     if (orderToCancel === null) {
@@ -511,7 +518,7 @@ export function ManagerTransportOrdersSchedule() {
           </div>
         </div>
 
-          <ManagerAmbulanceDashboard/>
+        <ManagerAmbulanceDashboard />
 
         {success && (
           <p className="orders-list__message orders-list__message--success">
@@ -595,6 +602,10 @@ export function ManagerTransportOrdersSchedule() {
                               <strong className="transport-plan__order-title">
                                 {order.orderNumber ?? `Zlecenie #${order.id}`}
                               </strong>
+
+                              {order.paperOrderNumber && (
+                                <strong>Papierowe · {order.paperOrderNumber}</strong>
+                              )}
 
                               <span className="transport-plan__order-meta">
                                 {getTransportOrderTypeLabel(order.orderType)} •{" "}

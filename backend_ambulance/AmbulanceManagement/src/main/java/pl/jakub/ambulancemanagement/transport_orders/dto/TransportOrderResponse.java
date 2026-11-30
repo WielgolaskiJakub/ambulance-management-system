@@ -15,9 +15,11 @@ import java.time.LocalTime;
 public class TransportOrderResponse {
 
     private Long id;
+    private LocalDate historicalRouteDate;
     private LocalDate plannedDate;
     private LocalTime plannedDepartureTime;
     private String orderNumber;
+    private String paperOrderNumber;
     private TransportOrderType orderType;
     private TransportSource source;
     private Long createdById;
@@ -36,16 +38,22 @@ public class TransportOrderResponse {
     private String cancelDescription;
     private LocalDateTime anonymizedAt;
 
-    public static TransportOrderResponse fromEntity(TransportOrder order) {
+    public static TransportOrderResponse fromEntity(TransportOrder order){
+        return fromEntity(order, null);
+    }
+
+    public static TransportOrderResponse fromEntity(TransportOrder order, LocalDate historicalRouteDate) {
        String createdByFullName = order.getCreatedBy().getFirstName()
                + " "
                + order.getCreatedBy().getLastName();
 
         return new TransportOrderResponse(
                 order.getId(),
+                historicalRouteDate,
                 order.getPlannedDate(),
                 order.getPlannedDepartureTime(),
                 order.getOrderNumber(),
+                order.getPaperOrderNumber(),
                 order.getOrderType(),
                 order.getSource(),
                 order.getCreatedBy().getId(),

@@ -53,40 +53,17 @@ public class RouteMemberService {
 
         validateCurrentUserCanAccessRoute(route);
 
-        RouteMember routeMember = new RouteMember();
-        routeMember.setRoute(route);
-        routeMember.setRole(request.getMemberRole());
-        routeMember.setCreatedAt(LocalDateTime.now());
+        return  saveRouteMember(route, request, true);
+    }
 
-        if (request.getUserId() != null) {
-            User memberUser = userService.getUserById(request.getUserId());
+    public RouteMember addHistoricalRouteMember(Route route, RouteMemberCreateRequest request){
 
-            if (!Boolean.TRUE.equals(memberUser.getActive())) {
-                throw new ApiException(ErrorCode.USER_NOT_ACTIVE);
-            }
-
-            if (request.getMemberSource() != RouteMemberSource.SHIFT_TEAM &&
-                    request.getMemberSource() != RouteMemberSource.SUPPORT_SHIFT_TEAM) {
-                throw new ApiException(ErrorCode.ROUTE_MEMBER_INVALID_REQUEST);
-            }
-            routeMember.setUser(memberUser);
-            routeMember.setMemberName(null);
-            routeMember.setSource(request.getMemberSource());
-        } else {
-            routeMember.setUser(null);
-            routeMember.setMemberName(request.getMemberName() == null
-                    ? null
-                    : request.getMemberName().trim()
-            );
-            routeMember.setSource(request.getMemberSource());
+        if(request.getMemberRole() == RouteMemberRole.DRIVER
+        || route.getShift().getDriver().getId().equals(request.getUserId())){
+            throw new ApiException(ErrorCode.ROUTE_MEMBER_INVALID_REQUEST);
         }
 
-        if (routeMember.getSource() == RouteMemberSource.SHIFT_TEAM) {
-            routeMember.setOriginShift(route.getShift());
-        }
-        validateRouteMemberEntity(routeMember);
-
-        return routeMemberRepository.save(routeMember);
+        return  saveRouteMember(route, request, false);
     }
 
     public RouteMember updateRouteMember(Long routeId, Long memberId, RouteMemberUpdateRequest request) {
@@ -205,4 +182,43 @@ private void validateCurrentUserCanAccessRoute(Route route) {
 
     throw new ApiException(ErrorCode.ROUTE_ACCESS_DENIED);
 }
+
+private RouteMember saveRouteMember(Route route, RouteMemberCreateRequest request, boolean requireActiveUser){
+
+        RouteMember routeMember = new RouteMember();
+    routeMember.setRoute(route);
+    routeMember.setRole(request.getMemberRole());
+    routeMember.setCreatedAt(LocalDateTime.now());
+
+    if (request.getUserId() != null) {
+        User memberUser = userService.getUserById(request.getUserId());
+
+        if (requireActiveUser && !Boolean.TRUE.equals(memberUser.getActive())) {
+            throw new ApiException(ErrorCode.USER_NOT_ACTIVE);
+        }
+
+        if (request.getMemberSource() != RouteMemberSource.SHIFT_TEAM &&
+                request.getMemberSource() != RouteMemberSource.SUPPORT_SHIFT_TEAM) {
+            throw new ApiException(ErrorCode.ROUTE_MEMBER_INVALID_REQUEST);
+        }
+        routeMember.setUser(memberUser);
+        routeMember.setMemberName(null);
+        routeMember.setSource(request.getMemberSource());
+    } else {
+        routeMember.setUser(null);
+        routeMember.setMemberName(request.getMemberName() == null
+                ? null
+                : request.getMemberName().trim()
+        );
+        routeMember.setSource(request.getMemberSource());
+    }
+
+    if (routeMember.getSource() == RouteMemberSource.SHIFT_TEAM) {
+        routeMember.setOriginShift(route.getShift());
+    }
+    validateRouteMemberEntity(routeMember);
+
+    return routeMemberRepository.save(routeMember);
+}
+
 }

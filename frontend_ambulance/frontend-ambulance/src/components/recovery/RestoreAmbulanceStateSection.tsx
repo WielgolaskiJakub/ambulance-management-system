@@ -46,7 +46,7 @@ export function RestoreAmbulanceStateSection() {
             {loading && <p>Ładowanie karetek...</p>}
             {errorMessage && <p role="alert">{errorMessage}</p>}
 
-            {!loading && !errorMessage && ambulances.length === 0 &&(
+            {!loading && !errorMessage && ambulances.length === 0 && (
                 <p>Brak karetek do wyboru.</p>
             )}
 
@@ -66,9 +66,11 @@ export function RestoreAmbulanceStateSection() {
                     </select>
                 </label>
             )}
-
             {selectedAmbulance && (
-                <RecoveryActiveShiftInfo key={selectedAmbulance.id} ambulanceId={selectedAmbulance.id}>
+                <RecoveryActiveShiftInfo
+                    key={selectedAmbulance.id}
+                    ambulanceId={selectedAmbulance.id}
+                >
                     <RestoreAmbulanceStateForm ambulance={selectedAmbulance} />
                 </RecoveryActiveShiftInfo>
             )}

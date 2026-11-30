@@ -90,6 +90,15 @@ public class RecoveryController {
         recoveryService.recoverActiveShift(request);
     }
 
+    @PostMapping("/routes")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void createHistoricalRoute(
+            @Valid @RequestBody CreateHistoricalRouteRequest request
+    ){
+        recoveryService.createHistoricalRoute(request);
+    }
+
     @PatchMapping("/ambulances/{id}/state")
     @PreAuthorize("@recoveryAccessService.canRestoreOperations()")
     @ResponseStatus(HttpStatus.NO_CONTENT)

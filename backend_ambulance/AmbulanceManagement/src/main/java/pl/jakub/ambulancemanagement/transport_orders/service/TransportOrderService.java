@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import pl.jakub.ambulancemanagement.auth.security.CurrentUserService;
 import pl.jakub.ambulancemanagement.exception.ApiException;
 import pl.jakub.ambulancemanagement.exception.ErrorCode;
+import pl.jakub.ambulancemanagement.recovery.dto.PaperTransportOrderRequest;
 import pl.jakub.ambulancemanagement.route_members.dto.RouteMemberResponse;
 import pl.jakub.ambulancemanagement.route_members.repository.RouteMemberRepository;
 import pl.jakub.ambulancemanagement.route_orders.repository.RouteOrderRepository;
@@ -26,9 +27,7 @@ import pl.jakub.ambulancemanagement.users.model.UserRole;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,6 +51,30 @@ public class TransportOrderService {
     public TransportOrder getTransportOrderById(Long id) {
         return transportOrderRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.TRANSPORT_ORDER_NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransportOrderResponse> getQueueResponses(List<TransportStatus> statuses) {
+        List<TransportOrder> orders = getOrderByStatuses(statuses);
+
+        List<Long> paperOrderIds = orders.stream()
+                .filter(order -> order.getPaperOrderNumber() != null
+                        && order.getPlannedDate() == null)
+                .map(TransportOrder::getId)
+                .toList();
+
+        Map<Long, LocalDate> historicalDates = new HashMap<>();
+
+        if (!paperOrderIds.isEmpty()) {
+            for (var row : routeOrderRepository.findFirstRouteStarts(paperOrderIds)) {
+                historicalDates.put(row.getOrderId(), row.getStartedAt().toLocalDate());
+            }
+        }
+
+        return orders.stream()
+                .map(order -> TransportOrderResponse.fromEntity(
+                        order, historicalDates.get(order.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -158,6 +181,26 @@ public class TransportOrderService {
        return savedTransportOrder;
 
     }
+
+    public TransportOrder createPaperTransportOrder(
+            PaperTransportOrderRequest request,
+            User createdBy
+    ){
+        TransportOrder order = new TransportOrder();
+        order.setOrderNumber(transportOrderNumberService.generateOrderNumber());
+        order.setPaperOrderNumber(request.paperOrderNumber().trim());
+        order.setOrderType(request.orderType());
+        order.setSource(request.source());
+        order.setPriority(request.priority());
+        order.setPickupAddress(request.pickupAddress().trim());
+        order.setDestinationAddress(request.destinationAddress().trim());
+        order.setDescription(request.description());
+        order.setCreatedBy(createdBy);
+        order.setStatus(TransportStatus.NEW);
+
+        return transportOrderRepository.save(order);
+    }
+
 
     @Transactional
     public TransportOrder updateTransportOrderByUser(UpdateTransportOrderByUserRequest request, long id) {

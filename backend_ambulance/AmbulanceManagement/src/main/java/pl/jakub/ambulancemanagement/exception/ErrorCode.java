@@ -179,6 +179,9 @@ public enum ErrorCode {
             "error.transport_order_cannot_be_returned_to_queue", HttpStatus.CONFLICT),
     TRANSPORT_ORDER_PREVIOUS_STATUS_UNKNOWN("TRANSPORT_ORDER_PREVIOUS_STATUS_UNKNOWN",
             "error.transport_order_previous_status_unknown", HttpStatus.CONFLICT),
+    DUPLICATE_ROUTE_ORDER("DUPLICATE_ROUTE_ORDER",
+            "error.duplicate_route_order", HttpStatus.CONFLICT),
+
 
 
 

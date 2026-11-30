@@ -19,6 +19,7 @@ import java.util.List;
 public record TransportOrderDetailsResponse(
         Long id,
         String orderNumber,
+        String paperOrderNumber,
         LocalDate plannedDate,
         LocalTime plannedDepartureTime,
         TransportOrderType orderType,
@@ -57,6 +58,7 @@ public record TransportOrderDetailsResponse(
         return new TransportOrderDetailsResponse(
                 transportOrder.getId(),
                 transportOrder.getOrderNumber(),
+                transportOrder.getPaperOrderNumber(),
                 transportOrder.getPlannedDate(),
                 transportOrder.getPlannedDepartureTime(),
                 transportOrder.getOrderType(),

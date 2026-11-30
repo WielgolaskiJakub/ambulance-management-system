@@ -11,9 +11,7 @@ import pl.jakub.ambulancemanagement.audit.service.AuditService;
 import pl.jakub.ambulancemanagement.auth.security.CurrentUserService;
 import pl.jakub.ambulancemanagement.exception.ApiException;
 import pl.jakub.ambulancemanagement.exception.ErrorCode;
-import pl.jakub.ambulancemanagement.recovery.dto.FinishRouteAfterOutageRequest;
-import pl.jakub.ambulancemanagement.recovery.dto.RecoveryOrderAction;
-import pl.jakub.ambulancemanagement.recovery.dto.RecoveryOrderResultRequest;
+import pl.jakub.ambulancemanagement.recovery.dto.*;
 import pl.jakub.ambulancemanagement.route_members.dto.RouteMemberResponse;
 import pl.jakub.ambulancemanagement.route_members.model.RouteMember;
 import pl.jakub.ambulancemanagement.route_members.model.RouteMemberRole;
@@ -225,6 +223,18 @@ public class RouteService {
         return savedRoute;
     }
 
+
+    public void addHistoricalRouteDriver(Route route){
+        Shift shift = route.getShift();
+
+        addUserAsRouteMember(
+                route,
+                shift,
+                shift.getDriver(),
+                RouteMemberRole.DRIVER,
+                RouteMemberSource.SHIFT_TEAM
+        );
+    }
 
     @Transactional
     public Route reorderTransportOrders(
@@ -716,9 +726,6 @@ public class RouteService {
                 throw new ApiException(ErrorCode.TRANSPORT_ORDER_INVALID_REQUEST);
             }
 
-            if(result.action() == RecoveryOrderAction.CANCEL && result.cancelReason() == null){
-                throw new ApiException(ErrorCode.TRANSPORT_ORDER_INVALID_REQUEST);
-            }
         }
 
         if(!remainingIds.isEmpty()){
@@ -744,6 +751,10 @@ public class RouteService {
                 routeOrder.setStatus(RouteOrderStatus.COMPLETED);
             }
             case CANCEL -> {
+                if(result.cancelReason() == null){
+                    throw new ApiException(ErrorCode.TRANSPORT_ORDER_INVALID_REQUEST);
+                }
+
                 order.setStatus(TransportStatus.CANCELLED);
                 order.setCancelledAt(resolvedAt);
                 order.setCancelledBy(currentUserService.getCurrentUser());
@@ -756,6 +767,50 @@ public class RouteService {
         routeOrder.setResolvedAt(resolvedAt);
     }
 
+    public Route buildHistoricalRoute(Shift shift, CreateHistoricalRouteRequest request){
+        Route route = new Route();
+        route.setShift(shift);
+        route.setStartAddress(request.startAddress());
+        route.setActualDestinationAddress(request.actualDestinationAddress());
+        route.setStartedAt(request.startedAt());
+        route.setStartOdometerKm(request.startOdometerKm());
+
+        completeRoute(route, request.finishOdometerKm(), request.finishedAt());
+
+        return route;
+    }
+
+    public void addHistoricalRouteOrder(
+            Route route,
+            TransportOrder order,
+            HistoricalRouteOrderRequest request,
+            int position
+    ) {
+        boolean assignedToActiveRoute = routeOrderRepository.existsByTransportOrder_IdAndRoute_StatusIn(
+                order.getId(),
+                List.of(RouteStatus.CREATED, RouteStatus.IN_PROGRESS, RouteStatus.WAITING)
+        );
+        if(assignedToActiveRoute || order.getStatus() == TransportStatus.COMPLETED
+        || order.getStatus() == TransportStatus.CANCELLED){
+            throw new ApiException(ErrorCode.TRANSPORT_ORDER_INVALID_REQUEST);
+        }
+
+        RouteOrder routeOrder = new RouteOrder();
+        routeOrder.setRoute(route);
+        routeOrder.setTransportOrder(order);
+        routeOrder.setPosition(position);
+        routeOrder.setTransportStatusBeforeAssignment(order.getStatus());
+
+        RecoveryOrderResultRequest result = new RecoveryOrderResultRequest(
+                order.getId(),
+                request.action(),
+                request.cancelReason(),
+                request.cancelDescription()
+        );
+
+        applyRecoveryOrderResult(routeOrder, result, route.getFinishedAt());
+        routeOrderRepository.save(routeOrder);
+    }
 
     private BigDecimal completeRoute(Route route, int finishOdometerKm, LocalDateTime finishedAt) {
 

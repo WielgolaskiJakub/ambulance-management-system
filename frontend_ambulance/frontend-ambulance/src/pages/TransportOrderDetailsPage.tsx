@@ -148,6 +148,10 @@ export function TransportOrderDetailsPage() {
               <h1 className="transport-order-details-card__title">
                 {order.orderNumber ?? `Zlecenie #${order.id}`}
               </h1>
+             
+              {order.paperOrderNumber && (
+                <p>Zlecenie z papieru · {order.paperOrderNumber}</p>
+              )}
 
               <p className="transport-order-details-card__subtitle">
                 {getTransportOrderTypeLabel(order.orderType)} •{" "}
