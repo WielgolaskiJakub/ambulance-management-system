@@ -64,6 +64,15 @@ public class ShiftService {
     }
 
     @Transactional(readOnly = true)
+    public List<Shift> getShiftsForDate(LocalDate date){
+        return shiftRepository.findByStartTimeLessThanAndEndTimeGreaterThanAndStatusInOrderByStartTimeDesc(
+                date.plusDays(1).atStartOfDay(),
+                date.atStartOfDay(),
+                List.of(ShiftStatus.ACTIVE, ShiftStatus.FINISHED)
+        );
+    }
+
+    @Transactional(readOnly = true)
     public Shift getMyShiftById(Long shiftId) {
         return getShiftForCurrentDriver(shiftId);
     }

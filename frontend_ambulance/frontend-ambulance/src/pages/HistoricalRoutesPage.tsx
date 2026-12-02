@@ -5,7 +5,7 @@ import {
     type RecoveryDriverOption,
     createHistoricalRoute
 } from "../api/recoveryApi";
-import { getAllShifts } from "../api/shiftsApi";
+import { getShiftsForDate } from "../api/shiftsApi";
 import type { AmbulanceResponse } from "../types/ambulance";
 import type { ShiftResponse } from "../types/shift";
 import "./RecoveryRoutesPage.css";
@@ -310,6 +310,9 @@ export function HistoricalRoutesPage() {
     const [users, setUsers] = useState<UserResponse[]>([]);
     const [crewRowIds, setCrewRowIds] = useState<number[]>([]);
     const nextCrewRowId = useRef(1);
+    const [shiftDate, setShiftDate] = useState("");
+    const [shiftsLoading, setShiftsLoading] = useState(false);
+    const [shiftsError, setShiftsError] = useState("");
 
     const selectedShift = shifts.find((shift) => shift.id === shiftId);
     const crewCandidates = users.filter((user) => user.id !== selectedShift?.driverId);
@@ -319,8 +322,7 @@ export function HistoricalRoutesPage() {
 
         async function loadOptions() {
             try {
-                const [shiftData, ambulanceData, driverData, orderData, userData] = await Promise.all([
-                    getAllShifts(),
+                const [ambulanceData, driverData, orderData, userData] = await Promise.all([
                     getAmbulancesForRecovery(),
                     getDriversForRecovery(),
                     getTransportOrdersQueue(["NEW", "WAITING_FOR_PICKUP"]),
@@ -328,13 +330,6 @@ export function HistoricalRoutesPage() {
                 ]);
 
                 if (active) {
-                    setShifts(
-                        shiftData
-                            .filter((shift) => shift.status !== "CANCELLED")
-                            .sort((first, second) =>
-                                second.startTime.localeCompare(first.startTime)
-                            )
-                    );
                     setAmbulances(ambulanceData);
                     setAvailableOrders(orderData);
                     setDrivers(driverData);
@@ -353,6 +348,27 @@ export function HistoricalRoutesPage() {
             active = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (!shiftDate) return;
+        let active = true;
+
+        getShiftsForDate(shiftDate)
+            .then((data) => {
+                if (active) setShifts(data);
+            })
+            .catch(() => {
+                if (active) setShiftsError("Nie udało się pobrać dyżurów dla wybranej daty.");
+            })
+            .finally(() => {
+                if (active) setShiftsLoading(false);
+            });
+
+        return () => {
+            active = false;
+        }
+    }, [shiftDate]);
+
     async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
         if (shiftId === null || saving) return;
@@ -446,13 +462,34 @@ export function HistoricalRoutesPage() {
     return (
         <main className="recovery-routes-page historical-routes-page">
             <h1>Uzupełnianie historycznych wyjazdów</h1>
-
-            {loading && <p role="status">Ładowanie dyżurów…</p>}
+            {loading && <p role="status">Ładowanie danych formularza…</p>}
             {errorMessage && <p role="alert">{errorMessage}</p>}
-            {!loading && !errorMessage && shifts.length === 0 && (
-                <p>Brak dyżurów do wyboru.</p>
-            )}
 
+            <label>
+                Dzień wyjazdu
+                <input
+                    type="date"
+                    value={shiftDate}
+                    disabled={loading || saving || !!errorMessage}
+                    onChange={(event) => {
+                        const date = event.currentTarget.value;
+
+                        setShiftDate(date);
+                        setShiftId(null);
+                        setShifts([]);
+                        setOrderRowIds([1]);
+                        setCrewRowIds([]);
+                        setShiftsError("");
+                        setShiftsLoading(date !== "");
+                    }}
+                />
+            </label>
+
+            {shiftsLoading && <p role="status">Ładowanie dyżurów…</p>}
+            {shiftsError && <p role="alert">{shiftsError}</p>}
+            {shiftDate && !shiftsLoading && !shiftsError && shifts.length === 0 && (
+                <p>Brak dyżurów w wybranym dniu.</p>
+            )}
             {shifts.length > 0 && (
                 <label>
                     Dyżur
@@ -505,7 +542,13 @@ export function HistoricalRoutesPage() {
 
                         <label>
                             Data i godzina wyjazdu
-                            <input name="startedAt" type="datetime-local" required />
+                            <input
+                                name="startedAt"
+                                type="datetime-local"
+                                min={`${shiftDate}T00:00`}
+                                max={`${shiftDate}T23:59`}
+                                required
+                            />
                         </label>
 
                         <label>

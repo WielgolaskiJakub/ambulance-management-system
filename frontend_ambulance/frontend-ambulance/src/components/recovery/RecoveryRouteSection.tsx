@@ -33,8 +33,8 @@ export function RecoveryRouteSection({ routeId }: RecoveryRouteSectionProps) {
   if (errorMessage) return <p role="alert">{errorMessage}</p>;
   if (!route || route.id !== routeId) return <p>Ładowanie trasy…</p>;
 
-  if (route.status !== "IN_PROGRESS") {
-    return <p>Po awarii można rozliczyć trasę ze statusem „W trakcie”.</p>;
+  if (route.status !== "IN_PROGRESS" && route.status !== "WAITING") {
+    return <p>Po awarii można rozliczyć trasę ze statusem „W trakcie” lub „Oczekujący”.</p>;
   }
 
   return <FinishRouteAfterOutageForm route={route} />;

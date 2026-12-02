@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import pl.jakub.ambulancemanagement.shifts.model.Shift;
 import pl.jakub.ambulancemanagement.shifts.model.ShiftStatus;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,4 +29,10 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
     );
 
     Optional<Shift> findByAmbulance_IdAndStatus(Long ambulanceId, ShiftStatus status);
+
+    List<Shift> findByStartTimeLessThanAndEndTimeGreaterThanAndStatusInOrderByStartTimeDesc(
+            LocalDateTime nextDatyStart,
+            LocalDateTime dayStart,
+            List<ShiftStatus> statuses
+    );
 }

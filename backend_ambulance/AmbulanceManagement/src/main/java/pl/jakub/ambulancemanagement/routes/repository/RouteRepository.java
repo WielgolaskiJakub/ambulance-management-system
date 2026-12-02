@@ -56,5 +56,5 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
 
     List<Route> findRouteByShift_Driver_IdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(Long driverId, LocalDateTime startedAtFrom, LocalDateTime startedAtToExclusive);
 
-    List<Route> findByStatusOrderByStartedAtDesc(RouteStatus status);
+    List<Route> findByStatusInOrderByStartedAtDesc(List<RouteStatus> statuses);
 }

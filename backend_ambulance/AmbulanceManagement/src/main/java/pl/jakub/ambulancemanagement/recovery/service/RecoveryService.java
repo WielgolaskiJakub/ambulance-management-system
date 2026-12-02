@@ -150,7 +150,7 @@ public class RecoveryService {
 
     @Transactional
     public List<RecoveryRouteSummaryResponse> getRoutesForRecovery(){
-        return routeRepository.findByStatusOrderByStartedAtDesc(RouteStatus.IN_PROGRESS)
+        return routeRepository.findByStatusInOrderByStartedAtDesc(List.of(RouteStatus.IN_PROGRESS, RouteStatus.WAITING))
                 .stream()
                 .map(RecoveryRouteSummaryResponse::fromEntity)
                 .toList();

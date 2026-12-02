@@ -24,3 +24,13 @@ export async function getAllShifts(): Promise<ShiftResponse[]> {
   const response = await axiosClient.get<ShiftResponse[]>("/api/v1/shifts");
   return response.data;
 }
+
+export async function getShiftsForDate(date: string): Promise<ShiftResponse[]> {
+const response = await axiosClient.get<ShiftResponse[]>(
+  "/api/v1/shifts/for-date",
+  {
+    params: { date },
+  }
+);
+return response.data;
+}

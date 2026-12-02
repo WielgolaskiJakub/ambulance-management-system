@@ -639,7 +639,8 @@ public class RouteService {
     public void finishRouteAfterOutage(Long routeId, FinishRouteAfterOutageRequest request){
         Route route = getRouteById(routeId);
 
-        if(route.getStatus() != RouteStatus.IN_PROGRESS){
+        if(route.getStatus() != RouteStatus.IN_PROGRESS
+                && route.getStatus() != RouteStatus.WAITING){
             throw new ApiException(ErrorCode.ROUTE_CANNOT_BE_FINISHED);
         }
 

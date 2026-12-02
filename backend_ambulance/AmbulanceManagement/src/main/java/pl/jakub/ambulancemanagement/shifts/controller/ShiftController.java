@@ -4,6 +4,7 @@ package pl.jakub.ambulancemanagement.shifts.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +14,7 @@ import pl.jakub.ambulancemanagement.shifts.dto.ShiftUpdateByUserRequest;
 import pl.jakub.ambulancemanagement.shifts.model.Shift;
 import pl.jakub.ambulancemanagement.shifts.service.ShiftService;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -32,6 +34,18 @@ public class ShiftController {
     @GetMapping("/me")
     public List<ShiftResponse> getMyShifts(){
         return shiftService.getMyShifts().stream().map(ShiftResponse::fromEntity).toList();
+    }
+
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
+    @GetMapping("/for-date")
+    public List<ShiftResponse> getShiftsForDate(
+            @RequestParam("date")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        return shiftService.getShiftsForDate(date)
+                .stream()
+                .map(ShiftResponse::fromEntity)
+                .toList();
     }
 
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
