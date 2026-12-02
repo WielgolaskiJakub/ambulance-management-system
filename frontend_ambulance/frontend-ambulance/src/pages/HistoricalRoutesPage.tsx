@@ -151,12 +151,15 @@ function HistoricalOrderFields({
                     </label>
 
                     <label>
-                        Adres odbioru
-                        <input name={`orders.${rowId}.pickupAddress`} required />
+                        Adres startowy
+                        <input name={`orders.${rowId}.pickupAddress`}
+                            defaultValue={"Szpital Wołomin"}
+                            maxLength={255}
+                            required />
                     </label>
 
                     <label>
-                        Adres docelowy zlecenia
+                        Adres końcowy
                         <input name={`orders.${rowId}.destinationAddress`} required />
                     </label>
 
@@ -531,12 +534,16 @@ export function HistoricalRoutesPage() {
                         <legend>Dane wyjazdu</legend>
 
                         <label>
-                            Adres wyjazdu
-                            <input name="startAddress" maxLength={255} required />
+                            Adres początkowy
+                            <input
+                                name="startAddress"
+                                defaultValue={"Szpital Wołomin"}
+                                maxLength={255}
+                                required />
                         </label>
 
                         <label>
-                            Adres docelowy
+                            Adres końcowy
                             <input name="actualDestinationAddress" maxLength={255} required />
                         </label>
 
