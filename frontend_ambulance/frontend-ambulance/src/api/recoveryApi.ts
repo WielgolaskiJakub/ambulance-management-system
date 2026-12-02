@@ -2,7 +2,8 @@ import { axiosClient } from "./axiosClient";
 import type {
   FinishRouteAfterOutageRequest,
   RouteResponse,
-  RecoveryRouteSummaryResponse
+  RecoveryRouteSummaryResponse,
+  CreateHistoricalRouteRequest,
 } from "../types/route";
 import type { 
   ResotreAmbulanceStateRequest,
@@ -95,4 +96,10 @@ export async function openShiftAfterOutage(
 export async function getDriversForRecovery(): Promise<RecoveryDriverOption[]>{
   const response = await axiosClient.get<RecoveryDriverOption[]>("/api/v1/recovery/drivers");
   return response.data;
+}
+
+export async function createHistoricalRoute(
+  request: CreateHistoricalRouteRequest
+):Promise<void>{
+  await axiosClient.post<void>("/api/v1/recovery/routes", request);
 }

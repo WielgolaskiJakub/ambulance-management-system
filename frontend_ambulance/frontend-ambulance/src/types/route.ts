@@ -1,3 +1,5 @@
+import type { RouteMemberRole, RouteMemberSource } from "./routeMember";
+
 export type RouteStatus = 
   | "CREATED"
   | "IN_PROGRESS"
@@ -54,3 +56,36 @@ export type RecoveryOrderResultRequest =
     driverFullName: string;
     startedAt: string;
   };
+
+  export type PaperTransportOrderRequest = {
+    paperOrderNumber: string;
+    orderType: string;
+    source: string;
+    priority: string;
+    pickupAddress: string;
+    destinationAddress: string;
+    description?: string;
+  };
+
+  export type HistoricalRouteOrderRequest = 
+    Omit<RecoveryOrderResultRequest, "transportOrderId"> & (
+      | { transportOrderId: number; paperOrder?: never }
+      | { transportOrderId?: never; paperOrder: PaperTransportOrderRequest }
+    );
+
+    export type CreateHistoricalRouteRequest = {
+      shiftId: number;
+      startAddress: string;
+      actualDestinationAddress: string;
+      startedAt: string;
+      finishedAt: string;
+      startOdometerKm: number;
+      finishOdometerKm: number;
+      additionalMembers: {
+        userId?: number;
+        memberName?: string;
+        memberRole: RouteMemberRole;
+        memberSource: RouteMemberSource;
+      }[];
+      orders: HistoricalRouteOrderRequest[];
+      }

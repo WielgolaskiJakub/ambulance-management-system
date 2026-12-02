@@ -1,0 +1,124 @@
+.historical-routes-page > label {
+  max-width: 720px;
+  margin-bottom: 20px;
+}
+
+.historical-routes-page form {
+  display: grid;
+  gap: 20px;
+}
+
+.historical-routes-page fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #182233;
+}
+
+.historical-routes-page legend {
+  padding-inline: 8px;
+  color: #bfdbfe;
+  font-weight: 700;
+}
+
+.historical-routes-page label {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.historical-routes-page label:has(textarea),
+.historical-routes-page label:has(select[name$=".transportOrderId"]) {
+  grid-column: 1 / -1;
+}
+
+.historical-routes-page :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #111827;
+  color: #f8fafc;
+  color-scheme: dark;
+  font: inherit;
+  font-weight: 400;
+}
+
+.historical-routes-page textarea {
+  resize: vertical;
+}
+
+.historical-routes-page button {
+  justify-self: start;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #f8fafc;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.historical-routes-page fieldset + button {
+  margin-top: 10px;
+  color: #fecaca;
+}
+
+.historical-routes-page button[type="submit"] {
+  justify-self: end;
+  border-color: #2563eb;
+  background: #2563eb;
+  padding-inline: 22px;
+}
+
+.historical-routes-page button:hover:enabled {
+  filter: brightness(1.15);
+}
+
+.historical-routes-page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.historical-routes-page :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.historical-routes-page [role="alert"],
+.historical-routes-page [role="status"] {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #1e293b;
+}
+
+.historical-routes-page [role="alert"] {
+  background: #451a22;
+  color: #fecaca;
+}
+
+@media (max-width: 640px) {
+  .historical-routes-page fieldset {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .historical-routes-page button[type="submit"] {
+    width: 100%;
+  }
+}

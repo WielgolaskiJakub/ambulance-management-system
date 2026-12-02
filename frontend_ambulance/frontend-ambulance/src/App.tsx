@@ -25,6 +25,9 @@ import { ReportsLayout } from "./layouts/ReportsLayout";
 import { ManagerDriverReportPage } from "./pages/ManagerDriverReportPage";
 import { RecoveryRoutePage } from "./pages/RecoveryRoutePage";
 import { RecoveryRoutesPage } from "./pages/RecoveryRoutesPage";
+import { RecoveryLayout } from "./layouts/RecoveryLayout";
+import { HistoricalRoutesPage } from "./pages/HistoricalRoutesPage";
+
 
 function App() {
   return (
@@ -44,12 +47,27 @@ function App() {
             element={<TransportOrderDetailsPage />}
           />
           <Route path="/change-password" element={<ChangePasswordPage />} />
-          <Route
-            path="/recovery/routes/:routeId"
-            element={<RecoveryRoutePage />}
-          />
-          <Route path="/recovery/routes" element={<RecoveryRoutesPage />} />
+
+          <Route path="/recovery/routes" element={<RecoveryLayout />}>
+            <Route index element={<RecoveryRoutesPage />} />
+
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]} />}>
+              <Route path="history" element={<HistoricalRoutesPage />} />
+            </Route>
+
+            <Route path=":routeId" element={<RecoveryRoutePage />} />
+          </Route>
         </Route>
+      </Route>
+
+      <Route path="/recovery/routes" element={<RecoveryLayout />}>
+        <Route index element={<RecoveryRoutesPage />} />
+
+        <Route element={<ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]} />}>
+          <Route path="history" element={<HistoricalRoutesPage />} />
+        </Route>
+
+        <Route path=":routeId" element={<RecoveryRoutePage />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={["DRIVER", "SANITARY"]} />}>

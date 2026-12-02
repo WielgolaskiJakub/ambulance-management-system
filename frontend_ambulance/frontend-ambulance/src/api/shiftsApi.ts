@@ -19,3 +19,8 @@ export async function finishShift(shiftId: number): Promise<ShiftResponse> {
 
   return response.data;
 }
+
+export async function getAllShifts(): Promise<ShiftResponse[]> {
+  const response = await axiosClient.get<ShiftResponse[]>("/api/v1/shifts");
+  return response.data;
+}
