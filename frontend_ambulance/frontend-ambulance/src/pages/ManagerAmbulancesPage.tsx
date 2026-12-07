@@ -16,7 +16,7 @@ import {
 import type { AmbulanceResponse, AmbulanceStatus } from "../types/ambulance";
 import "./ManagerAmbulancesPage.css";
 import { getCurrentUserRole } from "../utils/auth";
-import { useToast } from "../toast/UseToast";
+import { useToast } from "../toast/useToast";
 
 type AddNewAmbulanceFormState = {
     carBrand: string;

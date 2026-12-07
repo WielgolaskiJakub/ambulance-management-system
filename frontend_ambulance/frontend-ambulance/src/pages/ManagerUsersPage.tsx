@@ -20,7 +20,7 @@ import {
 } from "react";
 import { getCurrentUserRole } from "../utils/auth";
 import "./ManagerUsersPage.css"
-import { useToast } from "../toast/UseToast";
+import { useToast } from "../toast/useToast";
 
 
 type AddNewUserFormState = {

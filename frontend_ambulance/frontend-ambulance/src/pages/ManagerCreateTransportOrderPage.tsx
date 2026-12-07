@@ -8,7 +8,7 @@ import {
     transportSourceLabels,
 } from "../utils/transportOrderLabels"
 import "./ManagerCreateTransportOrderPage.css"
-import { useToast } from "../toast/UseToast";
+import { useToast } from "../toast/useToast";
 
 const defaultPickupAddress = import.meta.env.VITE_DEFAULT_PICKUP_ADDRESS ?? "";
 

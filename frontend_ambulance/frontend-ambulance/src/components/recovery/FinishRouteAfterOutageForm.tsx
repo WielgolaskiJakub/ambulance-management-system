@@ -7,7 +7,6 @@ import {
     type SyntheticEvent
 } from "react";
 import { finishRouteAfterOutage } from "../../api/recoveryApi";
-import { RecoveryRouteSection } from "./RecoveryRouteSection";
 import "./FinishRouteAfterOutageForm.css";
 
 type OrderAction = RecoveryOrderResultRequest["action"];

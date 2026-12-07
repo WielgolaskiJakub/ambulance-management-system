@@ -3,7 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import {
     changePasswordByUser
 } from "../api/userApi"
-import { useToast } from "../toast/UseToast";
+import { useToast } from "../toast/useToast";
 
 
 

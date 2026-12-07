@@ -15,7 +15,7 @@ import {
     transportOrderTypeLabels,
     transportSourceLabels,
 } from "../utils/transportOrderLabels";
-import { useToast } from "../toast/UseToast";
+import { useToast } from "../toast/useToast";
 import "./ManagerEditTransportOrderPage.css";
 
 type PatientFormState = {
