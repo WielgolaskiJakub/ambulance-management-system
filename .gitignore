@@ -11,6 +11,8 @@ frontend_ambulance/.env
 frontend_ambulance/frontend-ambulance/node_modules/
 frontend_ambulance/frontend-ambulance/dist/
 frontend_ambulance/frontend-ambulance/.env
+/frontend_ambulance/frontend-ambulance/test-results/
+/frontend_ambulance/frontend-ambulance/playwright-report/
 
 # Logs
 *.log
