@@ -775,6 +775,7 @@ public class RouteService {
         route.setActualDestinationAddress(request.actualDestinationAddress());
         route.setStartedAt(request.startedAt());
         route.setStartOdometerKm(request.startOdometerKm());
+        route.setSubmissionId(request.submissionId());
 
         completeRoute(route, request.finishOdometerKm(), request.finishedAt());
 

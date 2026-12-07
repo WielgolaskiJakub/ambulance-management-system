@@ -5,6 +5,7 @@ import {
     type RecoveryDriverOption,
     createHistoricalRoute
 } from "../api/recoveryApi";
+import {isAxiosError} from "axios";
 import { getShiftsForDate } from "../api/shiftsApi";
 import type { AmbulanceResponse } from "../types/ambulance";
 import type { ShiftResponse } from "../types/shift";
@@ -316,9 +317,12 @@ export function HistoricalRoutesPage() {
     const [shiftDate, setShiftDate] = useState("");
     const [shiftsLoading, setShiftsLoading] = useState(false);
     const [shiftsError, setShiftsError] = useState("");
+    const [hasPendingSave, setHasPendingSave] = useState(false);
+
 
     const selectedShift = shifts.find((shift) => shift.id === shiftId);
     const crewCandidates = users.filter((user) => user.id !== selectedShift?.driverId);
+    const pendingRequest = useRef<CreateHistoricalRouteRequest | null>(null);
 
     useEffect(() => {
         let active = true;
@@ -384,7 +388,10 @@ export function HistoricalRoutesPage() {
         setSaveMessage("");
         setSaving(true);
 
+        const isRetry = pendingRequest.current !== null;
+
         try {
+            if(pendingRequest.current === null) {
             const orders = orderRowIds.map((rowId): HistoricalRouteOrderRequest => {
                 const field = (name: string) => read(`orders.${rowId}.${name}`);
                 const action = field("action");
@@ -438,7 +445,7 @@ export function HistoricalRoutesPage() {
                 };
             });
 
-            await createHistoricalRoute({
+            const request: CreateHistoricalRouteRequest = {
                 shiftId,
                 startAddress: read("startAddress"),
                 actualDestinationAddress: read("actualDestinationAddress"),
@@ -448,13 +455,25 @@ export function HistoricalRoutesPage() {
                 finishOdometerKm: Number(read("finishOdometerKm")),
                 additionalMembers,
                 orders,
-            });
+                submissionId: crypto.randomUUID(),
+            }
+
+            pendingRequest.current = request;
+        }
+
+            await createHistoricalRoute(pendingRequest.current);
+            pendingRequest.current = null;
+            setHasPendingSave(false);
 
             setSaveMessage("Zapisano historyczny wyjazd.");
             setShiftId(null);
             setOrderRowIds([1]);
             setCrewRowIds([])
         } catch (error) {
+            if(!isRetry && isAxiosError(error) && error.response?.status === 400) {
+                pendingRequest.current = null;
+            }
+            setHasPendingSave(pendingRequest.current !== null);
             setSaveError(
                 error instanceof Error ? error.message : "Nie udało się zapisać wyjazdu."
             );
@@ -468,12 +487,13 @@ export function HistoricalRoutesPage() {
             {loading && <p role="status">Ładowanie danych formularza…</p>}
             {errorMessage && <p role="alert">{errorMessage}</p>}
 
+
             <label>
                 Dzień wyjazdu
                 <input
                     type="date"
                     value={shiftDate}
-                    disabled={loading || saving || !!errorMessage}
+                    disabled={loading || saving || !!errorMessage || hasPendingSave}
                     onChange={(event) => {
                         const date = event.currentTarget.value;
 
@@ -498,6 +518,7 @@ export function HistoricalRoutesPage() {
                     Dyżur
                     <select
                         value={shiftId ?? ""}
+                        disabled={hasPendingSave || saving}
                         onChange={(event) => {
                             const value = event.currentTarget.value;
                             setShiftId(value === "" ? null : Number(value));
@@ -530,6 +551,7 @@ export function HistoricalRoutesPage() {
             )}
             {shiftId !== null && (
                 <form key={shiftId} onSubmit={handleSubmit}>
+                    <fieldset className="historical-save-fields" disabled={hasPendingSave || saving}>
                     <fieldset>
                         <legend>Dane wyjazdu</legend>
 
@@ -627,12 +649,15 @@ export function HistoricalRoutesPage() {
                     >
                         Dodaj kolejne zlecenie
                     </button>
+                    </fieldset>
                     {saveError && <p role="alert">{saveError}</p>}
 
                     <button type="submit" disabled={saving}>
-                        {saving ? "Zapisywanie…" : "Zapisz wyjazd"}
+                        {saving ? "Zapisywanie…" : hasPendingSave ? "Ponów poprzedni zapis" : "Zapisz wyjazd"}
                     </button>
                 </form>
+
+
             )}
             {saveMessage && <p role="status">{saveMessage}</p>}
         </main>

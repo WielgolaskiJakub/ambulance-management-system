@@ -88,4 +88,5 @@ export type RecoveryOrderResultRequest =
         memberSource: RouteMemberSource;
       }[];
       orders: HistoricalRouteOrderRequest[];
+      submissionId: string;
       }

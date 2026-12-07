@@ -12,6 +12,7 @@ import pl.jakub.ambulancemanagement.shifts.model.Shift;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -70,4 +71,10 @@ public class Route {
     @OneToMany(mappedBy = "route")
     @OrderBy("position ASC")
     private List<RouteOrder> routeOrders;
+
+    @Column(name = "submission_id")
+    private UUID submissionId;
+
+    @Column(name = "submission_request_hash")
+    private String submissionRequestHash;
 }

@@ -1,6 +1,9 @@
 package pl.jakub.ambulancemanagement.recovery.service;
 
 import lombok.RequiredArgsConstructor;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.jakub.ambulancemanagement.ambulances.dto.AmbulanceResponse;
@@ -9,28 +12,24 @@ import pl.jakub.ambulancemanagement.ambulances.service.AmbulanceService;
 import pl.jakub.ambulancemanagement.audit.model.AuditAction;
 import pl.jakub.ambulancemanagement.audit.model.AuditEntityType;
 import pl.jakub.ambulancemanagement.audit.service.AuditService;
-import pl.jakub.ambulancemanagement.auth.security.CurrentUserService;
 import pl.jakub.ambulancemanagement.exception.ApiException;
 import pl.jakub.ambulancemanagement.exception.ErrorCode;
 import pl.jakub.ambulancemanagement.recovery.dto.*;
-import pl.jakub.ambulancemanagement.route_members.dto.RouteMemberCreateRequest;
-import pl.jakub.ambulancemanagement.route_members.service.RouteMemberService;
 import pl.jakub.ambulancemanagement.routes.model.Route;
 import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import pl.jakub.ambulancemanagement.routes.repository.RouteRepository;
-import pl.jakub.ambulancemanagement.routes.service.RouteService;
 import pl.jakub.ambulancemanagement.shifts.model.Shift;
 import pl.jakub.ambulancemanagement.shifts.model.ShiftStatus;
 import pl.jakub.ambulancemanagement.shifts.repository.ShiftRepository;
 import pl.jakub.ambulancemanagement.shifts.service.ShiftService;
-import pl.jakub.ambulancemanagement.transport_orders.model.TransportOrder;
-import pl.jakub.ambulancemanagement.transport_orders.service.TransportOrderService;
 import pl.jakub.ambulancemanagement.users.dto.CrewMemberOptionResponse;
-import pl.jakub.ambulancemanagement.users.model.User;
 import pl.jakub.ambulancemanagement.users.model.UserRole;
 import pl.jakub.ambulancemanagement.users.repository.UserRepository;
+import tools.jackson.databind.ObjectMapper;
 
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -44,14 +43,12 @@ public class RecoveryService {
     private final ShiftService shiftService;
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
-    private final RouteService routeService;
-    private final TransportOrderService transportOrderService;
-    private final CurrentUserService currentUserService;
-    private final RouteMemberService routeMemberService;
+    private final ObjectMapper objectMapper;
+    private final HistoricalRouteWriter historicalRouteWriter;
 
 
     @Transactional(readOnly = true)
-    public List<AmbulanceResponse> getAmbulancesForRecovery(){
+    public List<AmbulanceResponse> getAmbulancesForRecovery() {
         return ambulanceService.getAllAmbulances()
                 .stream()
                 .map(AmbulanceResponse::fromEntity)
@@ -59,7 +56,7 @@ public class RecoveryService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<RecoveryShiftSummaryResponse> getActiveShiftForAmbulance(Long ambulanceId){
+    public Optional<RecoveryShiftSummaryResponse> getActiveShiftForAmbulance(Long ambulanceId) {
         ambulanceService.getAmbulanceById(ambulanceId);
 
         return shiftRepository.findByAmbulance_IdAndStatus(ambulanceId, ShiftStatus.ACTIVE)
@@ -67,7 +64,7 @@ public class RecoveryService {
     }
 
     @Transactional(readOnly = true)
-    public List<CrewMemberOptionResponse> getDriversForRecovery(){
+    public List<CrewMemberOptionResponse> getDriversForRecovery() {
         return userRepository.findByActiveTrueAndUserRoleOrderByLastNameAscFirstNameAsc(UserRole.DRIVER)
                 .stream()
                 .map(CrewMemberOptionResponse::fromEntity)
@@ -128,7 +125,7 @@ public class RecoveryService {
     }
 
     @Transactional
-    public void recoverActiveShift(RecoverActiveShiftRequest request){
+    public void recoverActiveShift(RecoverActiveShiftRequest request) {
         Shift shift = shiftService.openShiftAfterOutage(request);
 
         Map<String, Object> details = new HashMap<>();
@@ -149,87 +146,69 @@ public class RecoveryService {
     }
 
     @Transactional
-    public List<RecoveryRouteSummaryResponse> getRoutesForRecovery(){
+    public List<RecoveryRouteSummaryResponse> getRoutesForRecovery() {
         return routeRepository.findByStatusInOrderByStartedAtDesc(List.of(RouteStatus.IN_PROGRESS, RouteStatus.WAITING))
                 .stream()
                 .map(RecoveryRouteSummaryResponse::fromEntity)
                 .toList();
     }
 
-    @Transactional
-    public void createHistoricalRoute(CreateHistoricalRouteRequest request){
-        Shift shift = shiftService.getShiftById(request.shiftId());
-        validateHistoricalRoute(request, shift);
 
-        Route route = routeService.buildHistoricalRoute(shift, request);
-        Route savedRoute = routeRepository.save(route);
-        routeService.addHistoricalRouteDriver(savedRoute);
+    public void createHistoricalRoute(CreateHistoricalRouteRequest request) {
 
-        for(RouteMemberCreateRequest member: request.additionalMembers()){
-            routeMemberService.addHistoricalRouteMember(savedRoute, member);
-        }
+        Optional<Route> existingRoute = routeRepository.findBySubmissionId(request.submissionId());
 
-        int position =1;
+        String requestHash = calculateRequestHash(request);
 
-        User createdBy = currentUserService.getCurrentUser();
-
-        for(HistoricalRouteOrderRequest orderRequest: request.orders()){
-
-            TransportOrder order;
-            if(orderRequest.transportOrderId() != null){
-                order = transportOrderService.getTransportOrderById(orderRequest.transportOrderId());
-            } else {
-                order = transportOrderService.createPaperTransportOrder(orderRequest.paperOrder(), createdBy);
+        if (existingRoute.isPresent()) {
+            if (requestHash.equals(existingRoute.get().getSubmissionRequestHash())) {
+                return;
             }
-
-            routeService.addHistoricalRouteOrder(savedRoute, order, orderRequest, position);
-            position++;
+            throw new ApiException(ErrorCode.SUBMISSION_ID_CONFLICT);
         }
-        auditService.record(
-                AuditAction.HISTORICAL_ROUTE_CREATED,
-                AuditEntityType.ROUTE,
-                savedRoute.getId(),
-                Map.of(
-                        "shiftId", shift.getId(),
-                        "registrationPlates", shift.getAmbulance().getRegistrationPlates(),
-                        "startedAt", request.startedAt().toString(),
-                        "finishedAt", request.finishedAt().toString(),
-                        "startOdometerKm", request.startOdometerKm(),
-                        "finishOdometerKm", request.finishOdometerKm(),
-                        "orderCount", request.orders().size()
-                ),
-                null
-        );
-    }
-
-
-    private void validateHistoricalRoute(CreateHistoricalRouteRequest request, Shift shift){
-        if(request.finishedAt().isBefore(request.startedAt())){
-            throw new ApiException(ErrorCode.INVALID_DATE_TIME);
-        }
-
-        if(request.startedAt().isBefore(shift.getStartTime())
-        || !request.startedAt().isBefore(shift.getEndTime())){
-            throw new ApiException(ErrorCode.INVALID_DATE_TIME);
-        }
-
-        if(request.finishOdometerKm() < request.startOdometerKm()){
-            throw new ApiException(ErrorCode.INVALID_FINISH_ODOMETER);
-        }
-
-        validateUniqueExistingOrders(request.orders());
-    }
-
-    private void validateUniqueExistingOrders(List<HistoricalRouteOrderRequest> orders){
-        Set<Long> seenOrderIds = new HashSet<>();
-
-        for(HistoricalRouteOrderRequest order: orders){
-            Long orderId = order.transportOrderId();
-
-            if(orderId != null && !seenOrderIds.add(orderId)){
-                throw new ApiException(ErrorCode.DUPLICATE_ROUTE_ORDER);
+        try {
+            historicalRouteWriter.writeHistoricalRoute(request, requestHash);
+        } catch (DataIntegrityViolationException e) {
+            if (!isSubmissionIdConflict(e)) {
+                throw e;
             }
+            Route savedRoute = routeRepository.findBySubmissionId(request.submissionId()).orElseThrow(() -> e);
+
+            if (requestHash.equals(savedRoute.getSubmissionRequestHash())) {
+                return;
+            }
+            throw new ApiException(ErrorCode.SUBMISSION_ID_CONFLICT);
         }
     }
+
+
+    private boolean isSubmissionIdConflict(DataIntegrityViolationException e) {
+
+        Throwable cause = e;
+
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException violation) {
+                if ("routes_submission_id_key".equals(violation.getConstraintName())) {
+                    return true;
+                }
+            }
+            cause = cause.getCause();
+        }
+
+        return false;
+
+    }
+
+    private String calculateRequestHash(CreateHistoricalRouteRequest request) {
+
+        try {
+            byte[] requestBytes = objectMapper.writeValueAsBytes(request);
+            byte[] hashBytes = MessageDigest.getInstance("SHA-256").digest(requestBytes);
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Nie można obliczyć hasha zgłoszenia", e);
+        }
+    }
+
 }
 

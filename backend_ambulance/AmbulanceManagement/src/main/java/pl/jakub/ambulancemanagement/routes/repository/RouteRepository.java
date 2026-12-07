@@ -9,6 +9,7 @@ import pl.jakub.ambulancemanagement.routes.model.RouteStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RouteRepository extends JpaRepository<Route, Long> {
 
@@ -57,4 +58,6 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
     List<Route> findRouteByShift_Driver_IdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(Long driverId, LocalDateTime startedAtFrom, LocalDateTime startedAtToExclusive);
 
     List<Route> findByStatusInOrderByStartedAtDesc(List<RouteStatus> statuses);
+
+    Optional<Route> findBySubmissionId(UUID submissionId);
 }

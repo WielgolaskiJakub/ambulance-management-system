@@ -6,6 +6,7 @@ import pl.jakub.ambulancemanagement.route_members.dto.RouteMemberCreateRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 public record CreateHistoricalRouteRequest(
 
@@ -39,6 +40,9 @@ public record CreateHistoricalRouteRequest(
         List<@NotNull @Valid RouteMemberCreateRequest> additionalMembers,
 
         @NotEmpty
-        List<@NotNull @Valid HistoricalRouteOrderRequest> orders
+        List<@NotNull @Valid HistoricalRouteOrderRequest> orders,
+
+        @NotNull
+        UUID submissionId
 ) {
 }

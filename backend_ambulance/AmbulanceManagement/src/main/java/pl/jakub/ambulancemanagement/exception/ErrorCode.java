@@ -181,6 +181,8 @@ public enum ErrorCode {
             "error.transport_order_previous_status_unknown", HttpStatus.CONFLICT),
     DUPLICATE_ROUTE_ORDER("DUPLICATE_ROUTE_ORDER",
             "error.duplicate_route_order", HttpStatus.CONFLICT),
+    SUBMISSION_ID_CONFLICT("SUBMISSION_ID_CONFLICT",
+            "error.submission_id_conflict", HttpStatus.CONFLICT),
 
 
 

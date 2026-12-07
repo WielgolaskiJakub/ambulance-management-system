@@ -3,12 +3,12 @@
   margin-bottom: 20px;
 }
 
-.historical-routes-page form {
+.historical-routes-page :is(form, .historical-save-fields) {
   display: grid;
   gap: 20px;
 }
 
-.historical-routes-page fieldset {
+.historical-routes-page fieldset:not(.historical-save-fields) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -18,6 +18,13 @@
   border: 1px solid #334155;
   border-radius: 12px;
   background: #182233;
+}
+
+.historical-routes-page .historical-save-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .historical-routes-page legend {
@@ -73,7 +80,7 @@
   cursor: pointer;
 }
 
-.historical-routes-page fieldset + button {
+.historical-routes-page fieldset:not(.historical-save-fields) + button {
   margin-top: 10px;
   color: #fecaca;
 }
@@ -113,7 +120,7 @@
 }
 
 @media (max-width: 640px) {
-  .historical-routes-page fieldset {
+  .historical-routes-page fieldset:not(.historical-save-fields) {
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
   }
