@@ -5,7 +5,7 @@ import {
     type RecoveryDriverOption,
     createHistoricalRoute
 } from "../api/recoveryApi";
-import {isAxiosError} from "axios";
+import { isAxiosError } from "axios";
 import { getShiftsForDate } from "../api/shiftsApi";
 import type { AmbulanceResponse } from "../types/ambulance";
 import type { ShiftResponse } from "../types/shift";
@@ -318,6 +318,7 @@ export function HistoricalRoutesPage() {
     const [shiftsLoading, setShiftsLoading] = useState(false);
     const [shiftsError, setShiftsError] = useState("");
     const [hasPendingSave, setHasPendingSave] = useState(false);
+    const [hasSubmissionConflict, setHasSubmissionConflict] = useState(false);
 
 
     const selectedShift = shifts.find((shift) => shift.id === shiftId);
@@ -378,7 +379,7 @@ export function HistoricalRoutesPage() {
 
     async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (shiftId === null || saving) return;
+        if (shiftId === null || saving || hasSubmissionConflict) return;
 
         const form = event.currentTarget;
         const data = new FormData(form);
@@ -391,75 +392,75 @@ export function HistoricalRoutesPage() {
         const isRetry = pendingRequest.current !== null;
 
         try {
-            if(pendingRequest.current === null) {
-            const orders = orderRowIds.map((rowId): HistoricalRouteOrderRequest => {
-                const field = (name: string) => read(`orders.${rowId}.${name}`);
-                const action = field("action");
+            if (pendingRequest.current === null) {
+                const orders = orderRowIds.map((rowId): HistoricalRouteOrderRequest => {
+                    const field = (name: string) => read(`orders.${rowId}.${name}`);
+                    const action = field("action");
 
-                if (action !== "COMPLETE" && action !== "WAITING_FOR_PICKUP" && action !== "CANCEL") {
-                    throw new Error("Wybierz wynik każdego zlecenia.");
-                }
+                    if (action !== "COMPLETE" && action !== "WAITING_FOR_PICKUP" && action !== "CANCEL") {
+                        throw new Error("Wybierz wynik każdego zlecenia.");
+                    }
 
-                const result: Omit<HistoricalRouteOrderRequest, "transportOrderId" | "paperOrder"> = {
-                    action,
-                    ...(action === "CANCEL"
-                        ? {
-                            cancelReason: field("cancelReason"),
-                            cancelDescription: field("cancelDescription") || undefined,
-                        }
-                        : {}),
-                };
+                    const result: Omit<HistoricalRouteOrderRequest, "transportOrderId" | "paperOrder"> = {
+                        action,
+                        ...(action === "CANCEL"
+                            ? {
+                                cancelReason: field("cancelReason"),
+                                cancelDescription: field("cancelDescription") || undefined,
+                            }
+                            : {}),
+                    };
 
-                if (field("orderMode") === "paper") {
+                    if (field("orderMode") === "paper") {
+                        return {
+                            ...result,
+                            paperOrder: {
+                                paperOrderNumber: field("paperOrderNumber"),
+                                orderType: field("orderType"),
+                                source: field("source"),
+                                priority: field("priority"),
+                                pickupAddress: field("pickupAddress"),
+                                destinationAddress: field("destinationAddress"),
+                                description: field("description") || undefined,
+                            },
+                        };
+                    }
+
                     return {
                         ...result,
-                        paperOrder: {
-                            paperOrderNumber: field("paperOrderNumber"),
-                            orderType: field("orderType"),
-                            source: field("source"),
-                            priority: field("priority"),
-                            pickupAddress: field("pickupAddress"),
-                            destinationAddress: field("destinationAddress"),
-                            description: field("description") || undefined,
-                        },
+                        transportOrderId: Number(field("transportOrderId")),
                     };
+                });
+                type AdditionalMember = CreateHistoricalRouteRequest["additionalMembers"][number];
+
+                const additionalMembers = crewRowIds.map((rowId): AdditionalMember => {
+                    const prefix = `crew.${rowId}`;
+                    const userId = read(`${prefix}.userId`);
+                    const memberName = read(`${prefix}.memberName`);
+
+                    return {
+                        memberSource: read(`${prefix}.memberSource`) as keyof typeof crewSources,
+                        memberRole: read(`${prefix}.memberRole`) as keyof typeof crewRoles,
+                        ...(userId ? { userId: Number(userId) } : {}),
+                        ...(memberName ? { memberName } : {}),
+                    };
+                });
+
+                const request: CreateHistoricalRouteRequest = {
+                    shiftId,
+                    startAddress: read("startAddress"),
+                    actualDestinationAddress: read("actualDestinationAddress"),
+                    startedAt: read("startedAt"),
+                    finishedAt: read("finishedAt"),
+                    startOdometerKm: Number(read("startOdometerKm")),
+                    finishOdometerKm: Number(read("finishOdometerKm")),
+                    additionalMembers,
+                    orders,
+                    submissionId: crypto.randomUUID(),
                 }
 
-                return {
-                    ...result,
-                    transportOrderId: Number(field("transportOrderId")),
-                };
-            });
-            type AdditionalMember = CreateHistoricalRouteRequest["additionalMembers"][number];
-
-            const additionalMembers = crewRowIds.map((rowId): AdditionalMember => {
-                const prefix = `crew.${rowId}`;
-                const userId = read(`${prefix}.userId`);
-                const memberName = read(`${prefix}.memberName`);
-
-                return {
-                    memberSource: read(`${prefix}.memberSource`) as keyof typeof crewSources,
-                    memberRole: read(`${prefix}.memberRole`) as keyof typeof crewRoles,
-                    ...(userId ? { userId: Number(userId) } : {}),
-                    ...(memberName ? { memberName } : {}),
-                };
-            });
-
-            const request: CreateHistoricalRouteRequest = {
-                shiftId,
-                startAddress: read("startAddress"),
-                actualDestinationAddress: read("actualDestinationAddress"),
-                startedAt: read("startedAt"),
-                finishedAt: read("finishedAt"),
-                startOdometerKm: Number(read("startOdometerKm")),
-                finishOdometerKm: Number(read("finishOdometerKm")),
-                additionalMembers,
-                orders,
-                submissionId: crypto.randomUUID(),
+                pendingRequest.current = request;
             }
-
-            pendingRequest.current = request;
-        }
 
             await createHistoricalRoute(pendingRequest.current);
             pendingRequest.current = null;
@@ -470,7 +471,20 @@ export function HistoricalRoutesPage() {
             setOrderRowIds([1]);
             setCrewRowIds([])
         } catch (error) {
-            if(!isRetry && isAxiosError(error) && error.response?.status === 400) {
+            if (
+                isAxiosError<{ code?: string }>(error) &&
+                error.response?.status === 409 &&
+                error.response.data?.code === "SUBMISSION_ID_CONFLICT"
+            ) {
+                setHasPendingSave(true);
+                setHasSubmissionConflict(true);
+                setSaveError(
+                    "Zapis o tym indentyfikatorze już istnieje i zawiera inne dane. " +
+                    "Sprawdź historię tras przed rozpoczęciem nowego zapisu."
+                );
+                return;
+            }
+            if (!isRetry && isAxiosError(error) && error.response?.status === 400) {
                 pendingRequest.current = null;
             }
             setHasPendingSave(pendingRequest.current !== null);
@@ -552,112 +566,139 @@ export function HistoricalRoutesPage() {
             {shiftId !== null && (
                 <form key={shiftId} onSubmit={handleSubmit}>
                     <fieldset className="historical-save-fields" disabled={hasPendingSave || saving}>
-                    <fieldset>
-                        <legend>Dane wyjazdu</legend>
+                        <fieldset>
+                            <legend>Dane wyjazdu</legend>
 
-                        <label>
-                            Adres początkowy
-                            <input
-                                name="startAddress"
-                                defaultValue={"Szpital Wołomin"}
-                                maxLength={255}
-                                required />
-                        </label>
+                            <label>
+                                Adres początkowy
+                                <input
+                                    name="startAddress"
+                                    defaultValue={"Szpital Wołomin"}
+                                    maxLength={255}
+                                    required />
+                            </label>
 
-                        <label>
-                            Adres końcowy
-                            <input name="actualDestinationAddress" maxLength={255} required />
-                        </label>
+                            <label>
+                                Adres końcowy
+                                <input name="actualDestinationAddress" maxLength={255} required />
+                            </label>
 
-                        <label>
-                            Data i godzina wyjazdu
-                            <input
-                                name="startedAt"
-                                type="datetime-local"
-                                min={`${shiftDate}T00:00`}
-                                max={`${shiftDate}T23:59`}
-                                required
-                            />
-                        </label>
+                            <label>
+                                Data i godzina wyjazdu
+                                <input
+                                    name="startedAt"
+                                    type="datetime-local"
+                                    min={`${shiftDate}T00:00`}
+                                    max={`${shiftDate}T23:59`}
+                                    required
+                                />
+                            </label>
 
-                        <label>
-                            Data i godzina powrotu
-                            <input name="finishedAt" type="datetime-local" required />
-                        </label>
+                            <label>
+                                Data i godzina powrotu
+                                <input name="finishedAt" type="datetime-local" required />
+                            </label>
 
-                        <label>
-                            Licznik przy wyjeździe (km)
-                            <input name="startOdometerKm" type="number" min={0} step={1} required />
-                        </label>
+                            <label>
+                                Licznik przy wyjeździe (km)
+                                <input name="startOdometerKm" type="number" min={0} step={1} required />
+                            </label>
 
-                        <label>
-                            Licznik przy powrocie (km)
-                            <input name="finishOdometerKm" type="number" min={0} step={1} required />
-                        </label>
-                    </fieldset>
-                    <section aria-labelledby="historical-crew-heading">
-                        <h2 id="historical-crew-heading">Dodatkowa załoga</h2>
+                            <label>
+                                Licznik przy powrocie (km)
+                                <input name="finishOdometerKm" type="number" min={0} step={1} required />
+                            </label>
+                        </fieldset>
+                        <section aria-labelledby="historical-crew-heading">
+                            <h2 id="historical-crew-heading">Dodatkowa załoga</h2>
 
-                        {crewRowIds.map((rowId) => (
-                            <HistoricalCrewFields
-                                key={rowId}
-                                rowId={rowId}
-                                users={crewCandidates}
-                                onRemove={() =>
-                                    setCrewRowIds((current) => current.filter((id) => id !== rowId))
-                                }
-                            />
+                            {crewRowIds.map((rowId) => (
+                                <HistoricalCrewFields
+                                    key={rowId}
+                                    rowId={rowId}
+                                    users={crewCandidates}
+                                    onRemove={() =>
+                                        setCrewRowIds((current) => current.filter((id) => id !== rowId))
+                                    }
+                                />
+                            ))}
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const rowId = nextCrewRowId.current++;
+                                    setCrewRowIds((current) => [...current, rowId]);
+                                }}
+                            >
+                                Dodaj członka załogi
+                            </button>
+                        </section>
+
+                        {orderRowIds.map((rowId) => (
+                            <div key={rowId}>
+                                <HistoricalOrderFields
+                                    rowId={rowId}
+                                    availableOrders={availableOrders}
+                                />
+
+                                {orderRowIds.length > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setOrderRowIds((current) => current.filter((id) => id !== rowId))
+                                        }
+                                    >
+                                        Usuń zlecenie
+                                    </button>
+                                )}
+                            </div>
                         ))}
 
                         <button
                             type="button"
                             onClick={() => {
-                                const rowId = nextCrewRowId.current++;
-                                setCrewRowIds((current) => [...current, rowId]);
+                                const rowId = nextOrderRowId.current++;
+                                setOrderRowIds((current) => [...current, rowId]);
                             }}
                         >
-                            Dodaj członka załogi
+                            Dodaj kolejne zlecenie
                         </button>
-                    </section>
-
-                    {orderRowIds.map((rowId) => (
-                        <div key={rowId}>
-                            <HistoricalOrderFields
-                                rowId={rowId}
-                                availableOrders={availableOrders}
-                            />
-
-                            {orderRowIds.length > 1 && (
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setOrderRowIds((current) => current.filter((id) => id !== rowId))
-                                    }
-                                >
-                                    Usuń zlecenie
-                                </button>
-                            )}
-                        </div>
-                    ))}
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            const rowId = nextOrderRowId.current++;
-                            setOrderRowIds((current) => [...current, rowId]);
-                        }}
-                    >
-                        Dodaj kolejne zlecenie
-                    </button>
                     </fieldset>
                     {saveError && <p role="alert">{saveError}</p>}
 
-                    <button type="submit" disabled={saving}>
-                        {saving ? "Zapisywanie…" : hasPendingSave ? "Ponów poprzedni zapis" : "Zapisz wyjazd"}
-                    </button>
+                    {hasSubmissionConflict ? (
+                        <button
+                            key="restart-save"
+                            type="button"
+                            onClick={(event) => {
+                                event.preventDefault();
+                                
+                                pendingRequest.current = null;
+                                setHasPendingSave(false);
+                                setHasSubmissionConflict(false);
+                                setSaveError("");
+
+                                setShiftId(null);
+                                setOrderRowIds([1]);
+                                setCrewRowIds([]);
+                            }}
+                        >Rozpocznij nowy zapis
+                        </button>
+                    ) : (
+                        <button
+                            key="submit-save"
+                            type="submit"
+                            disabled={saving}
+                        >
+                            {saving
+                                ? "Zapisywanie…"
+                                : hasPendingSave
+                                    ? "Ponów poprzedni zapis"
+                                    : "Zapisz wyjazd"}
+                        </button>
+
+                    )}
                 </form>
-
-
             )}
             {saveMessage && <p role="status">{saveMessage}</p>}
         </main>
