@@ -23,7 +23,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Component
-@Profile("dev")
+@Profile({"dev", "test & test-data"})
 @RequiredArgsConstructor
 public class DevDataSeeder implements CommandLineRunner {
 

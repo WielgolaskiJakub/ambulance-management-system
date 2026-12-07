@@ -1,0 +1,16 @@
+name: ambulance-dev
+services:
+  postgres:
+    image: postgres:17
+    container_name: ambulance-postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: ambulance_management
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?Ustaw haslo deva}
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_dev_data:
